@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<display version="2.0.0"><name>Warm-up</name>
+  <widget type="label" version="2.0.0"><name>L</name><text>a</text>
+    <rules><rule name="r" prop_id="visible" out_exp="false"><exp bool_exp="pv0 == 1"><value>true</value></exp><pv_name>loc://warm(1)</pv_name></rule></rules></widget>
+  <widget type="textentry" version="3.0.0"><name>T</name><pv_name>loc://warm(1)</pv_name></widget>
+  <widget type="textupdate" version="2.0.0"><name>U</name><pv_name>WARM:UP</pv_name></widget>
+  <widget type="action_button" version="3.0.0"><name>B</name><text>b</text><actions><action type="write_pv"><pv_name>loc://warm</pv_name><value>1</value></action></actions></widget>
+  <widget type="group" version="2.0.0"><name>G</name><widget type="led" version="2.0.0"><name>D</name><pv_name>loc://warm(1)</pv_name></widget></widget>
+  <widget type="embedded" version="2.0.0"><name>E</name><file>inner.bob</file></widget>
+  <widget type="table" version="2.0.0"><name>Tab</name>
+    <scripts><script file="EmbeddedPy"><text><![CDATA[# Embedded python script
+from org.csstudio.display.builder.runtime.script import PVUtil, ScriptUtil
+from org.csstudio.display.builder.model import WidgetFactory
+import os, re, json, time, csv, math, threading, traceback
+widget.setValue([["a", str(PVUtil.getDouble(pvs[0]))]])
+w = WidgetFactory.getInstance().getWidgetDescriptor("label").createWidget()
+print(json.dumps({"ok": re.sub("a", "b", "a")}))
+]]></text><pv_name>loc://warm(1)</pv_name></script></scripts></widget>
+</display>

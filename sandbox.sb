@@ -1,0 +1,11 @@
+(version 1)
+(allow default)
+; Scripts of a display may do anything the program may. Here: write only below WORK, no other programs, no private files,
+; and network only to web ports (the EPICS ports stay closed).
+(deny file-write*)
+(allow file-write* (subpath (param "WORK")) (subpath "/dev"))
+(deny file-read* (regex (string-append "^" (param "HOME") "/[.]")) (subpath (string-append (param "HOME") "/Library/Keychains")))
+(deny process-exec*)
+(allow process-exec* (subpath (param "JAVA")))
+(deny network-outbound)
+(allow network-outbound (remote tcp "*:80") (remote unix-socket))
