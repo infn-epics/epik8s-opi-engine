@@ -52,4 +52,5 @@ that user has to open the displays again: allow 0.5 GB for each of `ENGINE_USERS
 - Phoebus lists its PVs while others change them: a script that walks that list (`SelectionAll.py`) can fail now and then, as on
   the desktop.
 
-The image contains [Phoebus](https://github.com/ControlSystemStudio/phoebus) unmodified, under its own licence (`/app/lib/PHOEBUS-LICENSE`).
+## Licence
+MIT, see `LICENSE`. The image also contains [Phoebus](https://github.com/ControlSystemStudio/phoebus) unmodified, under its own licence (`/app/lib/PHOEBUS-LICENSE`).
