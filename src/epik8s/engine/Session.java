@@ -78,7 +78,7 @@ public class Session {
         ALL.remove(id);
         flusher.cancel(false);
         questions.values().forEach(q -> q.complete(null));
-        try { RuntimeUtil.stopRuntime(model); } catch (final Throwable ex) { System.err.println("stop: " + ex); }
+        try { RuntimeUtil.stopRuntime(model); Representations.releaseLeftovers(model); } catch (final Throwable ex) { System.err.println("stop: " + ex); }
         try { toolkit.submit(() -> { toolkit.disposeRepresentation(model); model.dispose(); return null; }).get(20, TimeUnit.SECONDS); } catch (final Throwable ex) { System.err.println("dispose: " + ex); }
         locals.values().forEach(l -> { l.sub.dispose(); PVPool.releasePV(l.pv); });
         toolkit.stop();
