@@ -43,6 +43,8 @@ public class Supervisor {
             final List<String> cmd = new ArrayList<>(words("ENGINE_WRAP", ""));
             cmd.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
             cmd.addAll(words("ENGINE_JAVA_OPTS", DEFAULT_OPTS));
+            // Without memory a process hangs and its displays stand still: end it, so that the user is told and can open them again.
+            cmd.add("-XX:+ExitOnOutOfMemoryError");
             if (System.getProperty("archive") != null) cmd.add("-XX:SharedArchiveFile=" + System.getProperty("archive"));
             for (final String p : List.of("pvws", "settings", "opi", "max.displays")) if (System.getProperty(p) != null) cmd.add("-D" + p + "=" + System.getProperty(p));
             cmd.addAll(List.of("-Duser.home=" + home, "-Djava.io.tmpdir=" + home.resolve("tmp"), "-Dphoebus.user=" + home, "-cp", System.getProperty("java.class.path"), "epik8s.engine.Worker"));

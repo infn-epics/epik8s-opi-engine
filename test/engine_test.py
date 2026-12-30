@@ -70,6 +70,10 @@ check('a button opens a display', m.until(lambda: m.open), m.toasts)
 if m.open:
     d = Display(key=m.open[0]['key']); check('by its key, with macros a link may not carry', d.status == 200 and d.until(lambda: d.xml is not None), m.open[0]); print('      ', m.open[0]['file'], list(m.open[0]['macros'])[:6]); d.close()
     check('another user cannot use that key', Display(key=m.open[0]['key'], user='bruno').status != 200)
+held = lambda: sum(u['pvs'] for u in json.loads(call('/status', None).read())['users']); before = held()
+l = Display('opi/Launcher_btf.bob', user='dora'); inside = lambda: [sum(1 for _ in t.iter('widget')) for t in next(w for w in l.xml.iter('widget') if w.get('type') == 'tabs').find('tabs')]
+check('tabs have their contents', l.until(lambda: sum(inside()) > 20), l.xml is not None and inside()); time.sleep(4)
+during = held(); l.close(); check('closing it closes its PVs', during > before + 100 and l.until(lambda: held() <= before + 5), (before, during, held()))
 b = Display('opi/accumulator/pretune/pretune.bob', user='bruno'); b.until(lambda: '87' in b.text('lbl_nris')); check('another user starts afresh', b.text('lbl_nris').endswith('87'), b.text('lbl_nris'))
 b.id, own = p.id, b.id; check("another user's display is out of reach", b.act('pt_cerca', 'write', value='X') == 404); b.id = own
 print('      ', call('/status', None).read().decode()); b.close(); m.close()

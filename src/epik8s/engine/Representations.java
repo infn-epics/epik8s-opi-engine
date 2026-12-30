@@ -10,11 +10,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.csstudio.display.builder.model.*;
 import org.csstudio.display.builder.model.persist.*;
+import org.csstudio.display.builder.model.properties.*;
 import org.csstudio.display.builder.model.widgets.*;
 import org.csstudio.display.builder.representation.*;
 import org.csstudio.display.builder.representation.EmbeddedDisplayRepresentationUtil.DisplayAndGroup;
 import org.csstudio.display.builder.representation.spi.WidgetRepresentationsService;
-import org.csstudio.display.builder.runtime.RuntimeUtil;
+import org.csstudio.display.builder.runtime.*;
+import org.csstudio.display.builder.runtime.pv.*;
 
 /** One stand-in for every widget type; displays inside displays are loaded as the desktop version does. */
 public class Representations implements WidgetRepresentationsService {
@@ -24,6 +26,7 @@ public class Representations implements WidgetRepresentationsService {
         for (final WidgetDescriptor d : WidgetFactory.getInstance().getWidgetDescriptions()) map.put(d, (WidgetRepresentationFactory) Plain::new);
         map.put(EmbeddedDisplayWidget.WIDGET_DESCRIPTOR, (WidgetRepresentationFactory) Embedded::new);
         map.put(NavigationTabsWidget.WIDGET_DESCRIPTOR, (WidgetRepresentationFactory) Tabs::new);
+        map.put(TabsWidget.WIDGET_DESCRIPTOR, (WidgetRepresentationFactory) Sheets::new);
         map.put(TemplateInstanceWidget.WIDGET_DESCRIPTOR, (WidgetRepresentationFactory) Template::new);
         return map;
     }
@@ -33,6 +36,20 @@ public class Representations implements WidgetRepresentationsService {
         if (w instanceof EmbeddedDisplayWidget e) return e.runtimePropEmbeddedModel().getValue();
         if (w instanceof NavigationTabsWidget n) return n.runtimePropEmbeddedModel().getValue();
         return w instanceof TemplateInstanceWidget t ? t.runtimePropEmbeddedModel().getValue() : null;
+    }
+
+    /**
+     * PVs still held in a display that has been stopped. Phoebus opens a PV once per "write PV" action of a widget and closes
+     * it once per name, so two actions on one PV leave it open, and with it the whole display in memory.
+     */
+    static void releaseLeftovers(final Widget w) {
+        final WidgetRuntime<Widget> runtime = RuntimeUtil.getRuntime(w);
+        if (runtime != null) for (final RuntimePV pv : List.copyOf(runtime.getPVs())) { runtime.removePV(pv); PVFactory.releasePV(pv); }
+        final DisplayModel inside = contentOf(w);
+        if (inside != null) releaseLeftovers(inside);
+        if (w instanceof TabsWidget t) for (final var tab : t.propTabs().getValue()) tab.children().getValue().forEach(Representations::releaseLeftovers);
+        final ChildrenProperty children = ChildrenProperty.getChildren(w);
+        if (children != null) children.getValue().forEach(Representations::releaseLeftovers);
     }
 
     static class Plain extends WidgetRepresentation<Object, Object, Widget> {
@@ -51,6 +68,34 @@ public class Representations implements WidgetRepresentationsService {
         @Override public void dispose() {
             for (final WidgetProperty<?> p : model_widget.getProperties()) p.removePropertyListener(listener);
             session().removed(model_widget);
+        }
+    }
+
+    /** Tabs with widgets of their own. Phoebus leaves representing what is in them to the widget, unlike in a group. */
+    static class Sheets extends Plain {
+        private final WidgetPropertyListener<List<Widget>> contents = (p, removed, added) -> { hide(removed); show(added); session().structure(); };
+        private final WidgetPropertyListener<List<TabsWidget.TabItemProperty>> tabs = (p, removed, added) -> { close(removed); open(added); session().structure(); };
+        private TabsWidget w() { return (TabsWidget) (Widget) model_widget; }
+
+        @Override void started() { open(w().propTabs().getValue()); w().propTabs().addPropertyListener(tabs); }
+
+        private void open(final List<TabsWidget.TabItemProperty> added) {
+            if (added != null) for (final var tab : added) { show(tab.children().getValue()); tab.children().addPropertyListener(contents); }
+        }
+        private void close(final List<TabsWidget.TabItemProperty> removed) {
+            if (removed != null) for (final var tab : removed) { tab.children().removePropertyListener(contents); hide(tab.children().getValue()); }
+        }
+        private void show(final List<Widget> added) { if (added != null) for (final Widget c : added) toolkit.execute(() -> toolkit.representWidget(HeadlessToolkit.PARENT, c)); }
+        private void hide(final List<Widget> removed) { if (removed != null) for (final Widget c : removed) toolkit.execute(() -> toolkit.disposeWidget(c)); }
+
+        /** At once, not in the queue: the queue ends with the display, and tabs inside tabs would keep all they hold. */
+        @Override public void dispose() {
+            w().propTabs().removePropertyListener(tabs);
+            for (final var tab : w().propTabs().getValue()) {
+                tab.children().removePropertyListener(contents);
+                for (final Widget c : tab.children().getValue()) toolkit.disposeWidget(c);
+            }
+            super.dispose();
         }
     }
 
@@ -76,6 +121,7 @@ public class Representations implements WidgetRepresentationsService {
                 final DisplayModel model = content(loadDisplayModel((VisibleWidget) model_widget, handle));
                 target().setValue(null);
                 final DisplayModel old = active.getAndSet(model);
+                if (old != null) releaseLeftovers(old);
                 if (old != null) checkCompletion(model_widget, toolkit.submit(() -> { toolkit.disposeRepresentation(old); return null; }), "timeout disposing");
                 checkCompletion(model_widget, toolkit.submit(() -> { toolkit.representModel(HeadlessToolkit.PARENT, model); return null; }), "timeout representing");
                 target().setValue(model);

@@ -35,6 +35,8 @@ Linux arm64, three displays open per user, one of them a list of ten magnets: ab
 supervisor. First display of a user 5 s, later ones 0.3 to 2.5 s. When the memory limit is hit, Linux ends a user's process and
 that user has to open the displays again: allow 0.5 GB for each of `ENGINE_USERS`, and more if people browse many displays
 (one process that had opened 99 displays held 725 MB).
+A user's process that runs out of its own memory (`-Xmx` in `ENGINE_JAVA_OPTS`) ends in the same way. SPARC's launcher, 6000
+widgets in ten tabs, takes 125 MB of it while open: with `-Xmx256m` one person can have two of them open, not three.
 
 ## What protects what
 - Values come from the PV web service; `PvwsSource` sends only "subscribe" and "clear", and Phoebus's EPICS network libraries
